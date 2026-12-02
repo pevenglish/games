@@ -131,10 +131,22 @@ button{font:inherit;cursor:pointer;border:0}
 .bar.c0 i{background:var(--red)}.bar.c1 i{background:var(--blue)}.bar.c2 i{background:var(--yellow)}.bar.c3 i{background:var(--green)}
 .nextBtn{position:fixed;right:2vw;bottom:2vh;z-index:40}
 #qCenter{flex:1;display:flex;justify-content:center;align-items:center}
-.qTop .qNum{min-width:150px;text-align:center}
-#bNext{min-width:150px}
+.qTop .qNum{min-width:220px;text-align:center}
+#bNext,#bNext2{width:220px;padding-left:0;padding-right:0;text-align:center}
+#bNext2{top:2.5vh;right:2vw;bottom:auto}  /* tahtadaki tüm "ileri" düğmeleri aynı yerde */
 #bNext.hidden{display:inline-block!important;visibility:hidden}
 body:has(#hq:not(.hidden)) #hostBar{display:none}
+body:has(#lobby:not(.hidden)) #bQrFab,body:has(#setup:not(.hidden)) #bQrFab{display:none}
+#bQrFab{position:fixed;top:26px;left:198px;z-index:60;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1rem;opacity:.85}
+#bQrFab:hover{opacity:1}
+#qrOver{position:fixed;inset:0;z-index:200;background:rgba(20,10,40,.88);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#qrOver .box{background:#fff;color:#1b1b1b;border-radius:14px;padding:3vh 4vw;display:flex;gap:4vw;align-items:center;box-shadow:0 10px 0 rgba(0,0,0,.3)}
+#qrOver .qrBig{width:min(55vh,42vw);height:min(55vh,42vw)}
+#qrOver .qrBig svg{width:100%;height:100%}
+#qrOver .t1{font-size:min(4vh,1.8rem);font-weight:800}
+#qrOver .t2{font-size:min(3vh,1.3rem);margin:.6em 0 1.4em;color:#444}
+#qrOver .pinBig{font-size:min(11vh,5.5rem);font-weight:900;letter-spacing:.08em}
+#qrOver .close{margin-top:1.4em;font-size:.95rem;color:#666}
 /* ---------- leaderboard ---------- */
 #lb h2,#final h2{font-size:min(7vh,3.4rem);font-weight:900;margin-bottom:3vh;background:#fff;color:#1b1b1b;padding:.2em .9em;border-radius:10px;box-shadow:0 6px 0 rgba(0,0,0,.25)}
 .lbList{width:min(900px,92vw);display:flex;flex-direction:column;gap:1.2vh}
@@ -178,6 +190,10 @@ canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 .pSub{font-size:1.05rem;opacity:.85;margin-top:10px;font-weight:600}
 .pBar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(0,0,0,.25);font-weight:800}
 .pBar .sc{background:#1b1b1b;border-radius:6px;padding:2px 10px}
+.pTime{background:#fff;color:#1b1b1b;border-radius:999px;min-width:2.2em;text-align:center;padding:2px 8px;font-size:1.15rem}
+.pTime.low{background:var(--red);color:#fff}
+.pBtns.locked .pBtn{opacity:.35;pointer-events:none}
+.pLate{position:fixed;left:0;right:0;bottom:12px;text-align:center;font-weight:900;font-size:1.3rem}
 .pBtns{position:fixed;top:56px;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
 .pBtn{border-radius:8px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:1.25rem;padding:8px;box-shadow:0 5px 0 rgba(0,0,0,.3);word-break:break-word}
 .pBtn .shape{width:56px;height:56px}
@@ -199,6 +215,12 @@ canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 <body>
 
 <!-- ======================= HOST ======================= -->
+<button id="bQrFab" class="hidden" title="Show the join QR code (Q)">📱 Join QR</button>
+<div id="qrOver" class="hidden"><div class="box"><div class="qrBig" id="qrBig"></div><div>
+  <div class="t1">Lost connection? Scan to rejoin</div>
+  <div class="t2">Use the same nickname to keep your score.<br><span id="qrUrl2"></span></div>
+  <div class="pinLabel">Game PIN</div><div class="pinBig" id="pinBig">------</div>
+  <div class="close">Click anywhere or press Q to close</div></div></div></div>
 <div id="hostBar" class="hidden">
   <button id="bSound" title="Sound">🔊 Sound</button>
   <button id="bFull" title="Full screen">⛶ Full screen</button>
@@ -336,7 +358,7 @@ canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
   <div class="pSub" id="pWaitSub">Can you see your name on the board?</div>
 </section>
 <section id="pPlay" class="hidden">
-  <div class="pBar"><span id="pQn">1/15</span><span id="pTier"></span><span class="sc" id="pScore">0</span></div>
+  <div class="pBar"><span id="pQn">1/15</span><span id="pTier"></span><span class="pTime" id="pTime"></span><span class="sc" id="pScore">0</span></div>
   <div class="pBtns" id="pBtns"></div>
 </section>
 <section id="pRes" class="result hidden"></section>
@@ -3169,6 +3191,10 @@ async function openRoom(cfg, preset){
   $("pin").textContent = pin.slice(0,3)+" "+pin.slice(3);
   $("joinUrl").textContent = (location.host||"(local file)")+location.pathname.replace(/index\.html$/,"");
   const qr = qrcode(0,"M"); qr.addData(url); qr.make(); $("qr").innerHTML = qr.createSvgTag({cellSize:6,margin:2,scalable:true});
+  $("qrBig").innerHTML = $("qr").innerHTML; $("pinBig").textContent = pin; $("qrUrl2").textContent = $("joinUrl").textContent;
+  const togQr=()=>$("qrOver").classList.toggle("hidden");
+  $("bQrFab").classList.remove("hidden"); $("bQrFab").onclick=togQr; $("qrOver").onclick=togQr;
+  addEventListener("keydown",e=>{ if(e.code==="KeyQ"){ e.preventDefault(); togQr(); } });
   $("qr").title=url;
   show("lobby"); Sound.lobby();
   addEventListener("beforeunload",e=>{ if(G&&G.phase!=="lobby"&&G.phase!=="final"){e.preventDefault();e.returnValue="";} });
@@ -3233,7 +3259,7 @@ function startQuestion(){
   const opts=$("qOpts"); opts.style.visibility="visible";
   opts.innerHTML = q.options.map((o,i)=>`<div class="opt c${i}">${SHAPES[i]}<span>${esc(o)}</span></div>`).join("");
   $("bNext").classList.remove("hidden"); $("bNext").textContent="Skip ⏭";
-  G.startAt = DB.now();
+  G.startAt = DB.now(); G.grace=false;
   DB.set("rooms/"+G.pin+"/state", qState({phase:"question",startAt:G.startAt}));
   Sound.start();
   if (G.unsubA) G.unsubA();
@@ -3244,12 +3270,13 @@ function startQuestion(){
     left = Math.max(0, Math.ceil(dur-(DB.now()-G.startAt)/1000));
     $("qTimer").textContent=left;
     if(left<=5 && left>0){ $("qTimer").classList.add("low"); Sound.tick(); }
-    if(left<=0) endQuestion();
+    if(left<=0 && !G.grace){ G.grace=true; setTimeout(()=>{ if(G.phase==="question") endQuestion(); }, GRACE_MS); }
   },250);
   // aynı saniyede birden fazla tik olmasın
   let lastTick=-1; const _tick=Sound.tick.bind(Sound); Sound.tick=()=>{ if(left!==lastTick){ lastTick=left; _tick(); } };
   G.restoreTick=()=>{ Sound.tick=_tick; };
 }
+const GRACE_MS=1500; // süre bitince son anda basılan cevapların ulaşması için bekleme
 function validAnswers(){
   const out={};
   for(const id in G.answers){ if(G.players[id] && G.answers[id] && typeof G.answers[id].c==="number") out[id]=G.answers[id]; }
@@ -3387,9 +3414,14 @@ async function playerApp(){
     try{
       const st=await DB.get(`rooms/${pin}/state`);
       if(!st){ $("joinErr").textContent="No game found with this PIN"; return; }
-      if(st.phase!=="lobby"){ $("joinErr").textContent="The game has already started. Wait for the next one 🙂"; return; }
       const ps=await DB.get(`rooms/${pin}/players`)||{};
-      if(Object.values(ps).some(p=>p.name.toLowerCase()===name.toLowerCase())){ $("joinErr").textContent="This nickname is taken. Choose another one"; return; }
+      const old=Object.entries(ps).find(([,p])=>p.name.toLowerCase()===name.toLowerCase());
+      if(old){
+        if(st.phase==="lobby"){ $("joinErr").textContent="This nickname is taken. Choose another one"; return; }
+        // oyun sürerken aynı takma adla geri dönen öğrenci: puanı korunur
+        localStorage.setItem("iv_p_"+pin,JSON.stringify({id:old[0],name:old[1].name}));
+        return enter(pin,old[0],old[1].name);
+      }
       const id="p"+Math.random().toString(36).slice(2,10);
       await DB.set(`rooms/${pin}/players/${id}`,{name,joined:SERVER_TS});
       localStorage.setItem("iv_p_"+pin,JSON.stringify({id,name}));
@@ -3419,14 +3451,22 @@ function render(P){
     $("pWaitMsg").innerHTML = (st.final?"🔥 FINAL QUESTION!<br>2x points":(st.second?"🔁 Second chance!<br>":"")+"Question "+(st.num||st.q+1)+" is coming…")+"<br><span style='font-size:.8em'>"+TIER_NAME[st.tier]+" · "+st.pts+" points</span>";
     $("pWaitSub").textContent="Look at the board 👀"; return; }
   if (st.phase==="question"){
+    if (P.checkedQ!==st.q){ P.checkedQ=st.q; DB.get(`rooms/${P.pin}/answers/${st.q}/${P.id}`).then(a=>{ if(a&&P.answeredQ!==st.q){ P.answeredQ=st.q; render(P); } }).catch(()=>{}); }
     if (P.answeredQ===st.q){ show("pWait"); $("pWaitMsg").textContent="Answer sent ✔"; $("pWaitSub").textContent="Fingers crossed… 🤞"; return; }
     if (P.renderedQ===st.q && !$("pPlay").classList.contains("hidden")) return;
     P.renderedQ=st.q; show("pPlay"); $("pTag").classList.add("hidden");
+    clearInterval(P.tmr); $("pTime").classList.remove("low"); document.querySelector(".pLate")?.remove();
+    const endAt=(st.startAt||DB.now())+(st.dur||15)*1000;
+    const tickP=()=>{ const left=Math.max(0,Math.ceil((endAt-DB.now())/1000)); $("pTime").textContent=left; $("pTime").classList.toggle("low",left<=5);
+      if(left<=0){ clearInterval(P.tmr); if(P.answeredQ!==st.q){ $("pBtns").classList.add("locked"); if(!document.querySelector(".pLate")) $("pPlay").insertAdjacentHTML("beforeend",'<div class="pLate">⏰ Time\'s up!</div>'); } } };
+    tickP(); P.tmr=setInterval(tickP,250);
     $("pQn").textContent=(st.second?"🔁 ":"")+(st.num||st.q+1)+"/"+(st.of||st.total); $("pTier").textContent=(st.final?"🔥 2x ":"")+TIER_NAME[st.tier];
     const box=$("pBtns"); box.className="pBtns"+(st.type==="triple"?" triple":"");
     box.innerHTML=st.options.map((o,i)=>`<button class="pBtn c${i}" data-i="${i}">${SHAPES[i]}<span>${esc(o)}</span></button>`).join("");
     box.querySelectorAll(".pBtn").forEach(b=>b.onclick=()=>{
-      if(P.answeredQ===st.q) return; P.answeredQ=st.q;
+      if(P.answeredQ===st.q) return;
+      if(DB.now()>endAt+400) return;   // süre gerçekten bittiyse sessizce yok say (kilit ekranı zaten gösteriliyor)
+      P.answeredQ=st.q; clearInterval(P.tmr);
       if(navigator.vibrate) navigator.vibrate(30);
       DB.set(`rooms/${P.pin}/answers/${st.q}/${P.id}`,{c:+b.dataset.i,t:SERVER_TS});
       render(P);
